@@ -65,6 +65,14 @@ Freefall actually finalized (`completed`). A run with `status: "asked"` has
 answered the user with a `say` line and is waiting for the next request; it
 is not the same as a verified `done` result.
 
+## Desktop voice-app routing
+
+The desktop voice entry point (`assistant_with_brain.py`) uses the legacy
+`core/intent_router.py` and root-level `tool_registry.py`. Both are wired to
+Freefall as well as the newer `core.intent` / `core.tools` pathway. Voice-app
+requests are handled synchronously on the assistant worker thread and remain
+dry-run only; the bridge speaks the model's `say` response when available.
+
 ## Verify locally
 
 From the Tag AI project root:
