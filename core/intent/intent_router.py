@@ -82,6 +82,29 @@ class IntentRouter:
                 "raw_text": cleaned_text
             }
 
+        # 3. Explicit desktop interaction requests go through Freefall.
+        computer_use_triggers = (
+            "use my screen",
+            "use the screen",
+            "computer use",
+            "interact with the screen",
+            "interact with screen",
+            "control my computer",
+            "operate my computer",
+            "click ",
+            "type ",
+            "scroll ",
+            "drag ",
+            "move the mouse",
+        )
+        if any(trigger in cleaned_text for trigger in computer_use_triggers):
+            return {
+                "intent": "computer.use",
+                "target": cleaned_text,
+                "mode": "dry-run",
+                "raw_text": cleaned_text,
+            }
+
         # 3. Standard rule-based keyword triggers
         for intent, keywords in self.intent_map.items():
             for keyword in keywords:
