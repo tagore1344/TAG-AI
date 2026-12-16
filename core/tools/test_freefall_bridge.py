@@ -15,6 +15,19 @@ def test_intent_router_sends_explicit_screen_actions_to_freefall():
     assert result["mode"] == "dry-run"
     assert "click the save button" in result["target"]
 
+def test_intent_router_sends_screen_inspection_requests_to_freefall():
+    result = IntentRouter().detect(
+        "Inspect my screen and describe the visible windows. Do not interact with anything."
+    )
+    assert result["intent"] == "computer.use"
+    assert result["mode"] == "dry-run"
+    assert "inspect my screen" in result["target"]
+
+
+def test_intent_router_preserves_existing_read_screen_intent():
+    result = IntentRouter().detect("Read the screen")
+    assert result["intent"] == "system.screen_read"
+
 
 def test_intent_router_keeps_simple_app_launch_on_existing_path():
     result = IntentRouter().detect("open Chrome")
