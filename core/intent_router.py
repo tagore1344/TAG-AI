@@ -1,4 +1,5 @@
 # intent_router.py
+import re
 
 class IntentRouter:
 
@@ -82,7 +83,7 @@ class IntentRouter:
             "drag ",
             "move the mouse",
         )
-        if any(trigger in text for trigger in computer_use_triggers):
+        if any(trigger in text for trigger in computer_use_triggers) or re.search(r"\b(?:open|close)\b[\w\s-]{0,40}\b(?:window|dialog|menu|tab|file|folder)\b", text):
             return {
                 "intent": "computer.use",
                 "target": text,
