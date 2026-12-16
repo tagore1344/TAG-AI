@@ -114,7 +114,7 @@ class FreefallBridge:
                             approved = bool(confirm_action(prompt))
                         except Exception:
                             approved = False
-                        process.stdin.write("y\\n" if approved else "n\\n")
+                        process.stdin.write("y\n" if approved else "n\n")
                         process.stdin.flush()
                         scan = ""
             except Exception as exc:
@@ -233,10 +233,10 @@ class FreefallBridge:
 
         stdout = (completed.stdout or "").strip()
         stderr = (completed.stderr or "").strip()
-        output = "\\n".join(part for part in (stdout, stderr) if part)
+        output = "\n".join(part for part in (stdout, stderr) if part)
         status_match = re.search(
-            r"^\\[\\s*\\d+\\.\\d{3}\\]\\s+result:\\s+"
-            r"(done|asked|unverified|max_turns|timeout|stopped|stuck|error)\\s+after\\b",
+            r"^\[\s*\d+\.\d{3}\]\s+result:\s+"
+            r"(done|asked|unverified|max_turns|timeout|stopped|stuck|error)\s+after\b",
             output,
             re.MULTILINE,
         )
