@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -128,8 +129,19 @@ class FreefallBridge:
         stdout = (completed.stdout or "").strip()
         stderr = (completed.stderr or "").strip()
         output = "\n".join(part for part in (stdout, stderr) if part)
+        status_match = re.search(
+            r"^\[\s*\d+\.\d{3}\]\s+result:\s+"
+            r"(done|asked|unverified|max_turns|timeout|stopped|stuck|error)\s+after\b",
+            output,
+            re.MULTILINE,
+        )
+        run_status = status_match.group(1) if status_match else "unknown"
         return {
+            # ok means the CLI process ran successfully; completed means
+            # Freefall itself finalized the requested task.
             "ok": completed.returncode == 0,
+            "completed": completed.returncode == 0 and run_status == "done",
+            "status": run_status,
             "mode": "dry-run",
             "exit_code": completed.returncode,
             "provider": self.provider,
