@@ -38,7 +38,11 @@ def test_bridge_invokes_cli_in_dry_run_without_shell():
 
     def fake_runner(command, **kwargs):
         calls.append((command, kwargs))
-        return SimpleNamespace(returncode=0, stdout="dry-run complete", stderr="")
+        return SimpleNamespace(
+            returncode=0,
+            stdout="[  1.000] result: done after 1 turn(s), 2 command(s): summary",
+            stderr="",
+        )
 
     bridge = FreefallBridge(
         executable="freefall",
@@ -52,11 +56,13 @@ def test_bridge_invokes_cli_in_dry_run_without_shell():
     command, kwargs = calls[0]
     assert result["ok"] is True
     assert result["mode"] == "dry-run"
+    assert result["status"] == "done"
+    assert result["completed"] is True
     assert "--dry-run" in command
     assert "--live" not in command
     assert kwargs.get("shell", False) is False
     assert kwargs["stdin"] == subprocess.DEVNULL
-    assert result["output"] == "dry-run complete"
+    assert "result: done after" in result["output"]
 
 
 def test_bridge_reports_timeout():
@@ -68,3 +74,20 @@ def test_bridge_reports_timeout():
     result = asyncio.run(bridge.run_task("inspect the screen"))
     assert result["ok"] is False
     assert "timeout" in result["error"]
+
+
+def test_bridge_distinguishes_answer_from_completed_task():
+    def asked_runner(command, **kwargs):
+        return SimpleNamespace(
+            returncode=0,
+            stdout="[  1.000] result: asked after 1 turn(s), 1 command(s): screen description",
+            stderr="",
+        )
+
+    bridge = FreefallBridge(executable="freefall", runner=asked_runner)
+    bridge.resolve_executable = lambda: "freefall"
+    result = asyncio.run(bridge.run_task("describe the screen"))
+
+    assert result["ok"] is True
+    assert result["status"] == "asked"
+    assert result["completed"] is False
