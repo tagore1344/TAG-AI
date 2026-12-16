@@ -9,7 +9,7 @@ class ToolRegistry:
     LIVE_ACTION_RE = re.compile(
         r"\b(?:click|double[- ]click|type|scroll|drag|press|hold|release|paste|copy|send|delete|submit|select)\b"
         r"|\bmove\s+(?:the\s+)?(?:mouse|cursor|pointer)\b"
-        r"|\b(?:open|close)\s+(?:the\s+)?(?:window|dialog|menu|tab|file|folder)\b"
+        r"|\b(?:open|close)\b[\w\s-]{0,40}\b(?:window|dialog|menu|tab|file|folder)\b"
         r"|\bsave\s+(?:(?:the\s+)?current|the|this)\s+(?:file|document)\b",
         re.IGNORECASE,
     )
