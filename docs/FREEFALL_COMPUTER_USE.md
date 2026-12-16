@@ -60,6 +60,10 @@ Start Tag AI and make an explicit screen-interaction request, for example:
 
 Tag AI routes these requests to the `computer.use` tool. The result includes
 Freefall's dry-run output, including planned commands and gate decisions.
+The bridge distinguishes a successful CLI invocation (`ok`) from a task
+Freefall actually finalized (`completed`). A run with `status: "asked"` has
+answered the user with a `say` line and is waiting for the next request; it
+is not the same as a verified `done` result.
 
 ## Verify locally
 
