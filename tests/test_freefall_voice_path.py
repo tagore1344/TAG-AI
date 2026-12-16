@@ -15,6 +15,16 @@ def test_legacy_router_detects_screen_inspection_request():
     assert "inspect my screen" in result["target"]
 
 
+def test_legacy_router_routes_window_and_key_actions_to_freefall():
+    router = IntentRouter()
+    assert router.detect("Open the Save dialog")["intent"] == "computer.use"
+    assert router.detect("Press Enter")["intent"] == "computer.use"
+
+
+def test_live_action_detection_respects_a_but_clause():
+    assert ToolRegistry._requires_live_control("Do not click the button, but press Enter") is True
+
+
 def test_legacy_tool_registry_calls_freefall_in_dry_run_and_speaks_result(monkeypatch):
     calls = []
     spoken = []
