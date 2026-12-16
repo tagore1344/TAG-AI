@@ -401,9 +401,9 @@ class TagAITopOverlay(QMainWindow):
             dialog.setWindowTitle("Tag AI — Desktop control approval")
             dialog.setText("Allow Freefall to control your desktop for this task?")
             dialog.setInformativeText(
-                "Exact request:\\n\\n"
+                "Exact request:\n\n"
                 + state["task"]
-                + "\\n\\nApproving allows mouse and keyboard actions for this task. "
+                + "\n\nApproving allows mouse and keyboard actions for this task. "
                 "Freefall will still ask separately for actions its safety gate flags. "
                 "Press Esc twice to stop Freefall immediately."
             )
@@ -452,9 +452,9 @@ class TagAITopOverlay(QMainWindow):
             dialog.setWindowTitle("Tag AI — Confirm this desktop action")
             dialog.setText("Freefall safety gate requires your confirmation.")
             dialog.setInformativeText(
-                "Requested action:\\n\\n"
+                "Requested action:\n\n"
                 + state["prompt"]
-                + "\\n\\nApprove only this action? Declining stops this action."
+                + "\n\nApprove only this action? Declining stops this action."
             )
             dialog.setMinimumWidth(560)
             approve = dialog.addButton("Approve this action", QMessageBox.ButtonRole.AcceptRole)
