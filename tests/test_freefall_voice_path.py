@@ -19,6 +19,8 @@ def test_legacy_router_routes_window_and_key_actions_to_freefall():
     router = IntentRouter()
     assert router.detect("Open the Save dialog")["intent"] == "computer.use"
     assert router.detect("Press Enter")["intent"] == "computer.use"
+    assert router.detect("Open the Save dialog")["intent"] == "computer.use"
+    assert ToolRegistry._requires_live_control("Open the Save dialog") is True
 
 
 def test_live_action_detection_respects_a_but_clause():
