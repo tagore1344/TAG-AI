@@ -37,6 +37,38 @@ class IntentRouter:
     def detect(self, text):
         text = self.clean_text(text)
 
+        # Desktop screen-inspection and computer-use requests are handled by Freefall.
+        computer_use_triggers = (
+            "use my screen",
+            "use the screen",
+            "inspect my screen",
+            "inspect the screen",
+            "inspect the current window",
+            "describe my screen",
+            "describe the screen",
+            "describe the visible windows",
+            "look at my screen",
+            "look at the screen",
+            "analyze my screen",
+            "analyse my screen",
+            "what windows are open",
+            "visible windows",
+            "interact with the screen",
+            "control my computer",
+            "operate my computer",
+            "click ",
+            "type ",
+            "scroll ",
+            "drag ",
+            "move the mouse",
+        )
+        if any(trigger in text for trigger in computer_use_triggers):
+            return {
+                "intent": "computer.use",
+                "target": text,
+                "raw_text": text,
+            }
+
         for intent, keywords in self.intent_map.items():
             for keyword in keywords:
                 if keyword in text:
