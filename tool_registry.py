@@ -7,7 +7,7 @@ class ToolRegistry:
     """Synchronous legacy tool registry used by assistant_with_brain.py."""
 
     LIVE_ACTION_RE = re.compile(
-        r"\b(?:click|double[- ]click|type|scroll|drag|press|hold|release|paste|send|delete|submit|select)\b"
+        r"\b(?:click|double[- ]click|type|scroll|drag|press|hold|release|paste|copy|send|delete|submit|select)\b"
         r"|\bmove\s+(?:the\s+)?(?:mouse|cursor|pointer)\b"
         r"|\b(?:open|close)\s+(?:the\s+)?(?:window|dialog|menu|tab|file|folder)\b"
         r"|\bsave\s+(?:(?:the\s+)?current|the|this)\s+(?:file|document)\b",
@@ -77,6 +77,7 @@ class ToolRegistry:
         text = str(task or "").lower()
         for match in cls.LIVE_ACTION_RE.finditer(text):
             sentence_prefix = text[:match.start()].rsplit(".", 1)[-1]
+            sentence_prefix = sentence_prefix.rsplit(" but ", 1)[-1]
             # Ignore an action explicitly negated in the same clause; this keeps
             # "do not click, type, or move the mouse" observational.
             if cls.NEGATED_ACTION_RE.search(sentence_prefix):
