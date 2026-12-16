@@ -11,6 +11,7 @@ An advanced AI assistant application built with Python. Tag AI combines voice in
 - **Workspace Coding Tools** — Inspect files, edit files, run tests/builds, inspect Git status/diff, and create local commits
 - **Model Routing** — Capability-based routing for general, coding, vision, and future specialist models
 - **Screen Vision** — Capture and analyze screen content with OCR
+- **Freefall Computer Use** — Delegate explicit desktop-interaction requests to Freefall for screenshot-grounded planning in safe dry-run mode ([setup and safety](docs/FREEFALL_COMPUTER_USE.md))
 - **System Automation** — Control volume, brightness, media, power, and more
 - **Memory System** — Conversation, session, and vector memory for context
 - **Cognitive Proposals (Phase 9E)** — Tag AI surfaces change-proposals to your phone for review/approval (see `docs/PHASE_9E.md`)
