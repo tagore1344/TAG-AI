@@ -54,7 +54,7 @@ def test_bridge_invokes_cli_in_dry_run_without_shell():
     assert result["mode"] == "dry-run"
     assert "--dry-run" in command
     assert "--live" not in command
-    assert kwargs["shell"] is not True
+    assert kwargs.get("shell", False) is False
     assert kwargs["stdin"] == subprocess.DEVNULL
     assert result["output"] == "dry-run complete"
 
