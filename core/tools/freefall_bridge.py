@@ -185,7 +185,7 @@ class FreefallBridge:
         if not executable:
             return {
                 "ok": False,
-                "mode": "dry-run",
+                "mode": mode,
                 "error": (
                     "Freefall CLI was not found. Set TAG_AI_FREEFALL_EXECUTABLE or install it at "
                     "third_party/freefall/.venv/Scripts/freefall.exe."
