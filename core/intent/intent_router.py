@@ -17,7 +17,7 @@ class IntentRouter:
             "system.brightness_up": ["brightness up", "increase brightness", "raise brightness"],
             "system.brightness_down": ["brightness down", "decrease brightness", "lower brightness"],
             "system.screenshot": ["screenshot", "capture screen", "take screenshot"],
-            "system.screen_read": ["read screen", "what is on screen", "what's on screen"],
+            "system.screen_read": ["read screen", "read the screen", "what is on screen", "what's on screen"],
             "system.time": ["what time", "current time", "time now"],
             "system.date": ["what date", "what day", "today date"],
             "system.battery": ["battery", "battery level", "battery percent"],
