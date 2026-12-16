@@ -4,8 +4,9 @@
 
 import math
 import sys
+import threading
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSlot
+from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (
     QApplication,
@@ -14,6 +15,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QProgressBar,
     QVBoxLayout,
     QWidget,
@@ -103,6 +105,9 @@ class StatusPill(QFrame):
 
 
 class TagAITopOverlay(QMainWindow):
+    freefall_task_approval_requested = pyqtSignal(object)
+    freefall_action_confirmation_requested = pyqtSignal(object)
+
     """Tag AI HUD window.
 
     Kept under the legacy class name so existing Tag AI imports do not break.
@@ -135,6 +140,12 @@ class TagAITopOverlay(QMainWindow):
                 geo.y() + max(0, (geo.height() - self.height()) // 2),
             )
 
+        self.freefall_task_approval_requested.connect(
+            self._show_freefall_task_approval, Qt.ConnectionType.QueuedConnection
+        )
+        self.freefall_action_confirmation_requested.connect(
+            self._show_freefall_action_confirmation, Qt.ConnectionType.QueuedConnection
+        )
         self._build_ui()
         self._set_state("idle")
         print("[OVERLAY] Tag AI desktop HUD initialized with translucent glass surfaces.")
@@ -361,6 +372,107 @@ class TagAITopOverlay(QMainWindow):
         self.status_rows["Microphone"].setStyleSheet(f"color:{accent if state == 'listening' else '#35E6FF'};")
         self.status_rows["TTS"].setText("OUTPUT" if state == "speaking" else "READY")
         self.status_rows["TTS"].setStyleSheet(f"color:{accent if state == 'speaking' else '#43E09B'};")
+
+
+    def request_freefall_task_approval(self, task: str, timeout_seconds: int = 30):
+        """Ask on the Qt UI thread and return a one-use grant, or None on denial/timeout."""
+        task = str(task or "").strip()
+        if not task:
+            return None
+        state = {
+            "task": task,
+            "timeout": max(5, min(int(timeout_seconds), 60)),
+            "event": threading.Event(),
+            "grant": None,
+        }
+        if QThread.currentThread() == self.thread():
+            self._show_freefall_task_approval(state)
+        else:
+            self.freefall_task_approval_requested.emit(state)
+            if not state["event"].wait(state["timeout"] + 3):
+                return None
+        return state["grant"]
+
+    @pyqtSlot(object)
+    def _show_freefall_task_approval(self, state):
+        try:
+            dialog = QMessageBox(self)
+            dialog.setIcon(QMessageBox.Icon.Warning)
+            dialog.setWindowTitle("Tag AI — Desktop control approval")
+            dialog.setText("Allow Freefall to control your desktop for this task?")
+            dialog.setInformativeText(
+                "Exact request:\\n\\n"
+                + state["task"]
+                + "\\n\\nApproving allows mouse and keyboard actions for this task. "
+                "Freefall will still ask separately for actions its safety gate flags. "
+                "Press Esc twice to stop Freefall immediately."
+            )
+            dialog.setMinimumWidth(560)
+            approve = dialog.addButton("Approve this task once", QMessageBox.ButtonRole.AcceptRole)
+            cancel = dialog.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+            dialog.setDefaultButton(cancel)
+            dialog.setEscapeButton(cancel)
+            timer = QTimer(dialog)
+            timer.setSingleShot(True)
+            timer.timeout.connect(dialog.reject)
+            timer.start(state["timeout"] * 1000)
+            dialog.exec()
+            timer.stop()
+            if dialog.clickedButton() is approve:
+                from core.tools.freefall_approval import ApprovalGrant
+
+                state["grant"] = ApprovalGrant(state["task"], ttl_seconds=30)
+        except Exception as exc:
+            print(f"[APPROVAL UI ERROR] {exc}")
+            state["grant"] = None
+        finally:
+            state["event"].set()
+
+    def confirm_freefall_action(self, prompt: str, timeout_seconds: int = 60) -> bool:
+        """Show Freefall safety-gate prompts individually; fail closed on timeout."""
+        state = {
+            "prompt": str(prompt or "Freefall requests confirmation."),
+            "timeout": max(5, min(int(timeout_seconds), 60)),
+            "event": threading.Event(),
+            "approved": False,
+        }
+        if QThread.currentThread() == self.thread():
+            self._show_freefall_action_confirmation(state)
+        else:
+            self.freefall_action_confirmation_requested.emit(state)
+            if not state["event"].wait(state["timeout"] + 3):
+                return False
+        return bool(state["approved"])
+
+    @pyqtSlot(object)
+    def _show_freefall_action_confirmation(self, state):
+        try:
+            dialog = QMessageBox(self)
+            dialog.setIcon(QMessageBox.Icon.Warning)
+            dialog.setWindowTitle("Tag AI — Confirm this desktop action")
+            dialog.setText("Freefall safety gate requires your confirmation.")
+            dialog.setInformativeText(
+                "Requested action:\\n\\n"
+                + state["prompt"]
+                + "\\n\\nApprove only this action? Declining stops this action."
+            )
+            dialog.setMinimumWidth(560)
+            approve = dialog.addButton("Approve this action", QMessageBox.ButtonRole.AcceptRole)
+            cancel = dialog.addButton("Deny", QMessageBox.ButtonRole.RejectRole)
+            dialog.setDefaultButton(cancel)
+            dialog.setEscapeButton(cancel)
+            timer = QTimer(dialog)
+            timer.setSingleShot(True)
+            timer.timeout.connect(dialog.reject)
+            timer.start(state["timeout"] * 1000)
+            dialog.exec()
+            timer.stop()
+            state["approved"] = dialog.clickedButton() is approve
+        except Exception as exc:
+            print(f"[ACTION CONFIRMATION ERROR] {exc}")
+            state["approved"] = False
+        finally:
+            state["event"].set()
 
     @pyqtSlot(str, str)
     def update_status(self, text: str, state: str):
