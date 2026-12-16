@@ -80,6 +80,15 @@ class ToolRegistry:
         intent = intent_data.get("intent", "chat")
         target = intent_data.get("target", "")
 
+        if intent == "computer.use":
+            from core.tools.freefall_bridge import FreefallBridge
+
+            bridge = getattr(self, "freefall", None) or FreefallBridge()
+            return await bridge.run_task(
+                target,
+                mode=intent_data.get("mode", "dry-run"),
+            )
+
         if intent == "composite":
             results = []
             for action in intent_data.get("actions", []):
