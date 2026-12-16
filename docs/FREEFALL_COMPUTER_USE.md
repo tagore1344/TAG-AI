@@ -82,26 +82,31 @@ is not the same as a verified `done` result.
 
 ## Desktop voice-app routing
 
-The desktop voice entry point (`assistant_with_brain.py`) uses the legacy
-`core/intent_router.py` and root-level `tool_registry.py`. Both are wired to
-Freefall as well as the newer `core.intent` / `core.tools` pathway. Voice-app
-requests are handled synchronously on the assistant worker thread and remain
-dry-run only; the bridge speaks the model's `say` response when available.
+The desktop voice entry point (`run_tag_ai.py`) uses the legacy
+`core/intent_router.py` and root-level `tool_registry.py`. Read-only screen
+requests remain dry-run. Explicit screen actions first open the task approval
+dialog; after approval, Freefall runs live and its own safety-gate confirmation
+prompts are relayed to individual desktop dialogs. The approval dialog must be
+available, or the action remains dry-run.
+
+The asynchronous `core.tools.ToolRegistry` path still runs dry-run only. It
+does not receive a live approval grant from the desktop overlay yet.
 
 ## Verify locally
 
 From the Tag AI project root:
 
 ```powershell
-py -m pytest core/tools/test_freefall_bridge.py
+py -m pytest core/tools/test_freefall_bridge.py tests/test_freefall_approval.py tests/test_freefall_voice_path.py -v
 ```
 
-Then start Tag AI and issue an explicit screen-interaction request. Confirm the
-Freefall output says `mode=dry-run` and that no mouse or keyboard input is sent.
+Then launch `python run_tag_ai.py` and try a read-only request first. Confirm
+the result remains `mode=dry-run`. For a requested action such as clicking a
+button, verify that the task approval appears, that Cancel performs no action,
+and that approval produces a separate Freefall safety confirmation whenever
+Freefall's gate asks for one. Do not use a destructive or sensitive action for
+the first live test; use a harmless target such as opening a blank Notepad
+window or moving the pointer to an empty desktop area.
 
-## Next phase: approved live control
-
-Before enabling live mode, Tag AI needs a visible approval prompt that names the
-requested task and clearly states that mouse and keyboard input will be sent.
-The approval must be tied to that exact task, expire after use, and never disable
-Freefall's own safety gate or Esc-twice kill switch.
+The new live path has not yet been tested against the user's Windows GUI. Keep
+live use supervised until that manual verification succeeds.
