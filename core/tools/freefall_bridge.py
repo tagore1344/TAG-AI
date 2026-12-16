@@ -127,7 +127,7 @@ class FreefallBridge:
 
         stdout = (completed.stdout or "").strip()
         stderr = (completed.stderr or "").strip()
-        output = "\\n".join(part for part in (stdout, stderr) if part)
+        output = "\n".join(part for part in (stdout, stderr) if part)
         return {
             "ok": completed.returncode == 0,
             "mode": "dry-run",
