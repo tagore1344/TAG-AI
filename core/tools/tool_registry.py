@@ -54,12 +54,7 @@ class ToolRegistry:
             except Exception:
                 self.apps = None
 
-        self.apps = None
-        if AppController is not None:
-            try:
-                self.apps = AppController(self.speech)
-            except Exception:
-                self.apps = None
+
 
         self.system = None
         if SystemController is not None:
