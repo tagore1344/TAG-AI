@@ -2,13 +2,28 @@
 
 Tag AI can delegate explicit desktop-interaction requests to the Freefall CLI.
 
-## Current safety boundary
+## Safety and approval boundary
 
-The integration is intentionally **dry-run only**. Freefall captures the desktop,
-sends the screenshot to the configured vision model, and returns its planned
-commands and safety-gate decisions. It does not inject mouse or keyboard input.
-Live mode is rejected by the Tag AI bridge until a user-facing approval flow is
-implemented and tested.
+Screen-inspection requests run in **dry-run mode** and never inject input.
+
+In the desktop voice application, an explicit computer-use action (for example,
+clicking, typing, scrolling, dragging, pressing a key, or opening a screen
+dialog) first displays a task-specific approval dialog. The approval is bound
+to the exact request, expires after 30 seconds, and can be used only once.
+Without the running desktop overlay, action requests remain dry-run.
+
+After task approval, Freefall runs with `--live --yes-live`. The latter skips
+only Freefall's initial terminal-mode prompt because the same task was just
+approved in the Tag AI dialog. It does **not** disable the safety gate.
+Freefall's individual `[confirm]` prompts are forwarded to separate
+Approve/Deny dialogs; timeout or UI failure is treated as Deny. The bridge
+never passes `--no-confirm`. Freefall's Esc-twice kill switch remains enabled.
+
+Live control is currently wired only through the legacy desktop voice path
+(`run_tag_ai.py` → `assistant_with_brain.py` → root `tool_registry.py`).
+The newer asynchronous `core.tools.ToolRegistry` path remains dry-run only
+until it receives an equivalent UI approval broker. The live path still needs
+manual verification on the Windows desktop before regular use.
 
 This is separate from Tag AI's existing app-launch, screenshot, and system
 control tools.
