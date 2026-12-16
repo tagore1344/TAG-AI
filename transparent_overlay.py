@@ -105,13 +105,10 @@ class StatusPill(QFrame):
 
 
 class TagAITopOverlay(QMainWindow):
+    """Tag AI HUD window kept under its legacy import name."""
+
     freefall_task_approval_requested = pyqtSignal(object)
     freefall_action_confirmation_requested = pyqtSignal(object)
-
-    """Tag AI HUD window.
-
-    Kept under the legacy class name so existing Tag AI imports do not break.
-    """
 
     STATE_CONFIG = {
         "idle": ("SYSTEM IDLE", "READY", "#35E6FF"),
@@ -428,11 +425,11 @@ class TagAITopOverlay(QMainWindow):
         finally:
             state["event"].set()
 
-    def confirm_freefall_action(self, prompt: str, timeout_seconds: int = 60) -> bool:
+    def confirm_freefall_action(self, prompt: str, timeout_seconds: int = 50) -> bool:
         """Show Freefall safety-gate prompts individually; fail closed on timeout."""
         state = {
             "prompt": str(prompt or "Freefall requests confirmation."),
-            "timeout": max(5, min(int(timeout_seconds), 60)),
+            "timeout": max(5, min(int(timeout_seconds), 50)),
             "event": threading.Event(),
             "approved": False,
         }
