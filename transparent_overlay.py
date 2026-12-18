@@ -407,7 +407,7 @@ class TagAITopOverlay(QMainWindow):
         self.orb.set_state(state)
         self.online_label.setText("● ONLINE" if state != "offline" else "● OFFLINE")
         self.online_label.setStyleSheet(f"color:{accent if state == 'offline' else '#43E09B'};")
-        self.mic_pill.set_color(accent)
+        self.mic_button.setStyleSheet(f"color:{accent}; border:1px solid {accent};")
         self.status_rows["Reasoning"].setText(detail if state == "thinking" else "READY")
         self.status_rows["Reasoning"].setStyleSheet(f"color:{accent if state == 'thinking' else '#43E09B'};")
         self.status_rows["Microphone"].setText("CAPTURING" if state == "listening" else "ARMED")
