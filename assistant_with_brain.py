@@ -49,6 +49,8 @@ class JarvisWithBrain:
 
     def inject_overlay(self, overlay_instance):
         self.overlay = overlay_instance
+        if hasattr(self.overlay, "set_backend"):
+            self.overlay.set_backend(self)
         self.safe_update_overlay("SYSTEM ONLINE", "idle")
 
     def safe_update_overlay(self, text, state="idle"):
@@ -182,6 +184,18 @@ class JarvisWithBrain:
             self.speech.speak("An anomaly occurred while executing that operation.")
             time.sleep(2)
             self.safe_update_overlay("SYSTEM IDLE", "idle")
+
+    def toggle_voice(self):
+        """Pause or resume the wake-word microphone listener from the desktop UI."""
+        if self.wake_detector is None:
+            return False
+        if self.wake_detector.is_running:
+            self.wake_detector.suspend()
+            print("[VOICE] Microphone paused from Control Center")
+            return False
+        self.wake_detector.resume()
+        print("[VOICE] Microphone resumed from Control Center")
+        return True
 
     def stop(self):
         print("\n[SHUTDOWN] Powering down Tag AI cores...\n")
