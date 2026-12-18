@@ -1,4 +1,5 @@
 # intent_router.py
+import re
 
 class IntentRouter:
 
@@ -36,6 +37,58 @@ class IntentRouter:
 
     def detect(self, text):
         text = self.clean_text(text)
+
+        # Desktop screen-inspection and computer-use requests are handled by Freefall.
+        computer_use_triggers = (
+            "use my screen",
+            "use the screen",
+            "open the window",
+            "open the dialog",
+            "open the menu",
+            "open the tab",
+            "open the file",
+            "open the folder",
+            "close the window",
+            "close the dialog",
+            "close the tab",
+            "move the cursor",
+            "inspect my screen",
+            "inspect the screen",
+            "inspect the current window",
+            "describe my screen",
+            "describe the screen",
+            "describe the visible windows",
+            "look at my screen",
+            "look at the screen",
+            "analyze my screen",
+            "analyse my screen",
+            "what windows are open",
+            "visible windows",
+            "interact with the screen",
+            "control my computer",
+            "operate my computer",
+            "click ",
+            "double click ",
+            "type ",
+            "press ",
+            "hold ",
+            "release ",
+            "select ",
+            "submit ",
+            "paste ",
+            "copy ",
+            "delete ",
+            "send ",
+            "scroll ",
+            "drag ",
+            "move the mouse",
+        )
+        if any(trigger in text for trigger in computer_use_triggers) or re.search(r"\b(?:open|close)\b[\w\s-]{0,40}\b(?:window|dialog|menu|tab|file|folder)\b", text):
+            return {
+                "intent": "computer.use",
+                "target": text,
+                "raw_text": text,
+            }
 
         for intent, keywords in self.intent_map.items():
             for keyword in keywords:

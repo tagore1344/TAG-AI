@@ -11,11 +11,25 @@ class AIBrain:
     def __init__(self):
         self.conversation = []
         self.memory = self._load_memory()
-        self.model = CONFIG.get("ollama_model", "llama3.2:3b")
-        self.max_tokens = CONFIG.get("ollama_max_tokens", 300)
-        self.temperature = CONFIG.get("ollama_temperature", 0.7)
+        # A 4B model fits this 8 GB GPU much more comfortably than the 14B model.
+        self.model = CONFIG.get("ollama_model", "qwen3-vl:4b-instruct")
+        self.max_tokens = min(int(CONFIG.get("ollama_max_tokens", 128)), 128)
+        self.temperature = float(CONFIG.get("ollama_temperature", 0.6))
+        self.context_size = 4096
+        self.stream_callback = None
         self._check_ollama()
         self.tony_stark_mode = True  # Enable Tony Stark personality
+
+    def set_stream_callback(self, callback):
+        """Set an optional callback for live partial responses in the desktop HUD."""
+        self.stream_callback = callback if callable(callback) else None
+
+    def _publish_partial_response(self, text: str):
+        if self.stream_callback:
+            try:
+                self.stream_callback(text)
+            except Exception as exc:
+                print(f"[BRAIN] Stream display update skipped: {exc}")
 
     def _check_ollama(self):
         try:
@@ -78,15 +92,12 @@ class AIBrain:
     def think(self, user_input: str) -> str:
         """Process user input with Tony Stark AI personality"""
         try:
-            # Detect if input is Telugu
             is_telugu = self._is_telugu(user_input)
-            
-            # Build system prompt with Tony Stark personality
             now = datetime.now().strftime("%A %B %d %Y, %I:%M %p")
             memory_context = self.get_memory_context()
 
             if is_telugu:
-                system_prompt = f"""You are Tag AI, an advanced personal AI assistant. 
+                system_prompt = f"""You are Tag AI, an advanced personal AI assistant.
 Current time: {now}
 Date: {datetime.now().strftime('%A, %B %d, %Y')}
 
@@ -95,18 +106,17 @@ Date: {datetime.now().strftime('%A, %B %d, %Y')}
 You are:
 - Warm, witty, and slightly sarcastic
 - Highly intelligent and knowledgeable
-- **You understand Telugu and can respond in Telugu**
+- You understand Telugu and can respond in Telugu
 - Protective of your user
 - Concise but not robotic
 - A trusted AI companion, not just a tool
 
-Keep responses to 2-4 sentences unless asked for more.
+Keep responses to 1-2 sentences unless asked for detail. Be direct and avoid filler.
 Never say you are a language model or AI. You are Tag AI.
-
-**IMPORTANT:** The user is speaking Telugu. Respond in Telugu.
+The user is speaking Telugu. Respond in Telugu.
 """
             else:
-                system_prompt = f"""You are Tag AI, an advanced personal AI assistant. 
+                system_prompt = f"""You are Tag AI, an advanced personal AI assistant.
 Current time: {now}
 Date: {datetime.now().strftime('%A, %B %d, %Y')}
 
@@ -115,52 +125,70 @@ Date: {datetime.now().strftime('%A, %B %d, %Y')}
 You are:
 - Warm, witty, and slightly sarcastic
 - Highly intelligent and knowledgeable
-- **You understand Telugu and can respond in Telugu if the user speaks Telugu**
+- You understand Telugu and can respond in Telugu if the user speaks Telugu
 - Protective of your user
 - Concise but not robotic
 - A trusted AI companion, not just a tool
 
 Keep responses to 2-4 sentences unless asked for more.
 Never say you are a language model or AI. You are Tag AI.
-
 The user is speaking English. Respond in English.
 """
 
-            # Build conversation
-            messages = [
-                {"role": "system", "content": system_prompt}
-            ]
-
-            # Add last 10 messages for context
-            for msg in self.conversation[-10:]:
-                messages.append(msg)
-
-            # Add current user input
+            messages = [{"role": "system", "content": system_prompt}]
+            messages.extend(self.conversation[-10:])
             messages.append({"role": "user", "content": user_input})
 
-            print("[BRAIN] Thinking with Tony Stark AI...")
+            print(f"[BRAIN] Thinking with Tony Stark AI ({self.model})...")
             start = time.time()
+            options = {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+                "num_ctx": self.context_size,
+            }
 
-            response = ollama.chat(
-                model=self.model,
-                messages=messages,
-                options={
-                    "temperature": self.temperature,
-                    "num_predict": self.max_tokens,
-                }
-            )
+            # Stream tokens so the HUD starts showing the answer immediately.
+            # think=False skips optional reasoning on Qwen3-family models.
+            try:
+                response_stream = ollama.chat(
+                    model=self.model,
+                    messages=messages,
+                    stream=True,
+                    think=False,
+                    keep_alive="30m",
+                    options=options,
+                )
+            except TypeError:
+                # Compatibility with older ollama-python clients without think=.
+                response_stream = ollama.chat(
+                    model=self.model,
+                    messages=messages,
+                    stream=True,
+                    keep_alive="30m",
+                    options=options,
+                )
+
+            parts = []
+            for chunk in response_stream:
+                if isinstance(chunk, dict):
+                    message = chunk.get("message", {})
+                    token = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
+                else:
+                    message = getattr(chunk, "message", None)
+                    token = getattr(message, "content", "") if message is not None else ""
+                if token:
+                    parts.append(token)
+                    self._publish_partial_response("".join(parts))
+
+            reply = "".join(parts).strip()
+            if not reply:
+                raise RuntimeError("Ollama returned an empty response.")
 
             elapsed = time.time() - start
-            reply = response["message"]["content"].strip()
             print(f"[BRAIN] Reply in {elapsed:.2f}s")
-
-            # Save to conversation
             self.conversation.append({"role": "user", "content": user_input})
             self.conversation.append({"role": "assistant", "content": reply})
-
-            # Auto-remember important things
             self._auto_remember(user_input)
-
             return reply
 
         except Exception as e:

@@ -54,12 +54,7 @@ class ToolRegistry:
             except Exception:
                 self.apps = None
 
-        self.apps = None
-        if AppController is not None:
-            try:
-                self.apps = AppController(self.speech)
-            except Exception:
-                self.apps = None
+
 
         self.system = None
         if SystemController is not None:
@@ -79,6 +74,15 @@ class ToolRegistry:
         """Execute a tool based on the intent data dict."""
         intent = intent_data.get("intent", "chat")
         target = intent_data.get("target", "")
+
+        if intent == "computer.use":
+            from core.tools.freefall_bridge import FreefallBridge
+
+            bridge = getattr(self, "freefall", None) or FreefallBridge()
+            return await bridge.run_task(
+                target,
+                mode=intent_data.get("mode", "dry-run"),
+            )
 
         if intent == "composite":
             results = []
