@@ -128,7 +128,6 @@ class TagAITopOverlay(QMainWindow):
         self.setWindowFlags(
             Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.resize(900, 600)
@@ -248,6 +247,12 @@ class TagAITopOverlay(QMainWindow):
         title_box.addWidget(ready)
         title_row.addLayout(title_box)
         title_row.addStretch()
+        self.maximize_button = QPushButton("□")
+        self.maximize_button.setToolTip("Maximize Tag AI")
+        self.maximize_button.setFixedSize(36, 32)
+        self.maximize_button.clicked.connect(self.toggle_maximize)
+        title_row.addWidget(self.maximize_button)
+
         self.minimize_button = QPushButton("—")
         self.minimize_button.setToolTip("Minimize Tag AI")
         self.minimize_button.setFixedSize(36, 32)
@@ -381,6 +386,17 @@ class TagAITopOverlay(QMainWindow):
         command_layout.addWidget(self.go_button)
         content.addWidget(command)
         root.addLayout(content, 1)
+
+    def toggle_maximize(self):
+        """Toggle between the normal resizable window and maximized view."""
+        if self.isMaximized():
+            self.showNormal()
+            self.maximize_button.setText("□")
+            self.maximize_button.setToolTip("Maximize Tag AI")
+        else:
+            self.showMaximized()
+            self.maximize_button.setText("❐")
+            self.maximize_button.setToolTip("Restore Tag AI")
 
     def set_backend(self, backend):
         self.backend = backend
