@@ -51,6 +51,10 @@ class JarvisWithBrain:
         self.overlay = overlay_instance
         if hasattr(self.overlay, "set_backend"):
             self.overlay.set_backend(self)
+        if hasattr(self.brain, "set_stream_callback") and hasattr(self.overlay, "response_updated"):
+            self.brain.set_stream_callback(
+                lambda partial: self.overlay.response_updated.emit(partial)
+            )
         self.safe_update_overlay("SYSTEM ONLINE", "idle")
 
     def safe_update_overlay(self, text, state="idle"):
