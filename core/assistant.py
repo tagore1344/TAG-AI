@@ -204,7 +204,7 @@ class AdvancedJarvis:  # legacy class name kept for backward compatibility; bran
         try:
             import ollama
             response = ollama.chat(
-                model="llama3.2:3b",
+                model="qwen3:14b",
                 messages=[{"role": "user", "content": prompt}]
             )
             return response["message"]["content"]
