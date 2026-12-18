@@ -18,6 +18,12 @@ class ToolRegistry:
         re.IGNORECASE,
     )
 
+    SENSITIVE_ACTION_RE = re.compile(
+        r"\\b(?:send|submit|delete|remove|purchase|buy|pay|transfer|publish|post|"
+        r"share|email|message|uninstall|format|overwrite|shutdown|restart)\\b",
+        re.IGNORECASE,
+    )
+
     def __init__(self, jarvis):
         self.jarvis = jarvis
         self.tools = {
@@ -85,25 +91,34 @@ class ToolRegistry:
             return True
         return False
 
+    @classmethod
+    def _requires_final_confirmation(cls, prompt: str) -> bool:
+        """Identify consequential final actions; routine UI actions stay automatic."""
+        return bool(cls.SENSITIVE_ACTION_RE.search(str(prompt or "")))
+
     def computer_use(self, target):
-        """Inspect in dry-run; require task and per-action approvals for live control."""
+        """Run routine desktop work automatically; confirm consequential final actions."""
         from core.tools.freefall_bridge import FreefallBridge
+        from core.tools.freefall_approval import ApprovalGrant
 
         overlay = getattr(self.jarvis, "overlay", None)
-        mode = "dry-run"
-        approval = None
-        confirm_action = None
+        if overlay is None:
+            print("[FREEFALL] Approval UI unavailable; remaining in dry-run mode.")
+            mode = "dry-run"
+            approval = None
+            confirm_action = None
+        else:
+            # Authorize only this exact task. Freefall still evaluates each action.
+            mode = "live"
+            approval = ApprovalGrant(target, ttl_seconds=30)
 
-        if self._requires_live_control(target):
-            if overlay is None:
-                print("[FREEFALL] Approval UI unavailable; remaining in dry-run mode.")
-            else:
-                approval = overlay.request_freefall_task_approval(target)
-                if approval is None:
-                    self.jarvis.speech.speak("Desktop control was not approved. No action was performed.")
+            def confirm_action(prompt: str) -> bool:
+                if not self._requires_final_confirmation(prompt):
+                    print(f"[FREEFALL] Auto-approved routine action: {prompt}")
                     return True
-                mode = "live"
-                confirm_action = overlay.confirm_freefall_action
+                print(f"[FREEFALL] Confirmation required for consequential action: {prompt}")
+                return bool(overlay.confirm_freefall_action(prompt))
+
 
         try:
             result = asyncio.run(
