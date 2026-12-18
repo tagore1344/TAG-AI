@@ -11,11 +11,25 @@ class AIBrain:
     def __init__(self):
         self.conversation = []
         self.memory = self._load_memory()
-        self.model = CONFIG.get("ollama_model", "qwen3:14b")
-        self.max_tokens = CONFIG.get("ollama_max_tokens", 300)
-        self.temperature = CONFIG.get("ollama_temperature", 0.7)
+        # A 4B model fits this 8 GB GPU much more comfortably than the 14B model.
+        self.model = CONFIG.get("ollama_model", "qwen3-vl:4b-instruct")
+        self.max_tokens = min(int(CONFIG.get("ollama_max_tokens", 128)), 128)
+        self.temperature = float(CONFIG.get("ollama_temperature", 0.6))
+        self.context_size = 4096
+        self.stream_callback = None
         self._check_ollama()
         self.tony_stark_mode = True  # Enable Tony Stark personality
+
+    def set_stream_callback(self, callback):
+        """Set an optional callback for live partial responses in the desktop HUD."""
+        self.stream_callback = callback if callable(callback) else None
+
+    def _publish_partial_response(self, text: str):
+        if self.stream_callback:
+            try:
+                self.stream_callback(text)
+            except Exception as exc:
+                print(f"[BRAIN] Stream display update skipped: {exc}")
 
     def _check_ollama(self):
         try:
@@ -97,7 +111,7 @@ You are:
 - Concise but not robotic
 - A trusted AI companion, not just a tool
 
-Keep responses to 2-4 sentences unless asked for more.
+Keep responses to 1-2 sentences unless asked for detail. Be direct and avoid filler.
 Never say you are a language model or AI. You are Tag AI.
 The user is speaking Telugu. Respond in Telugu.
 """
@@ -127,17 +141,50 @@ The user is speaking English. Respond in English.
 
             print(f"[BRAIN] Thinking with Tony Stark AI ({self.model})...")
             start = time.time()
-            response = ollama.chat(
-                model=self.model,
-                messages=messages,
-                options={
-                    "temperature": self.temperature,
-                    "num_predict": self.max_tokens,
-                }
-            )
+            options = {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+                "num_ctx": self.context_size,
+            }
+
+            # Stream tokens so the HUD starts showing the answer immediately.
+            # think=False skips optional reasoning on Qwen3-family models.
+            try:
+                response_stream = ollama.chat(
+                    model=self.model,
+                    messages=messages,
+                    stream=True,
+                    think=False,
+                    keep_alive="30m",
+                    options=options,
+                )
+            except TypeError:
+                # Compatibility with older ollama-python clients without think=.
+                response_stream = ollama.chat(
+                    model=self.model,
+                    messages=messages,
+                    stream=True,
+                    keep_alive="30m",
+                    options=options,
+                )
+
+            parts = []
+            for chunk in response_stream:
+                if isinstance(chunk, dict):
+                    message = chunk.get("message", {})
+                    token = message.get("content", "") if isinstance(message, dict) else getattr(message, "content", "")
+                else:
+                    message = getattr(chunk, "message", None)
+                    token = getattr(message, "content", "") if message is not None else ""
+                if token:
+                    parts.append(token)
+                    self._publish_partial_response("".join(parts))
+
+            reply = "".join(parts).strip()
+            if not reply:
+                raise RuntimeError("Ollama returned an empty response.")
 
             elapsed = time.time() - start
-            reply = response["message"]["content"].strip()
             print(f"[BRAIN] Reply in {elapsed:.2f}s")
             self.conversation.append({"role": "user", "content": user_input})
             self.conversation.append({"role": "assistant", "content": reply})
