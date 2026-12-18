@@ -6,8 +6,8 @@ import math
 import sys
 import threading
 
-from PyQt6.QtCore import Qt, QTimer, QThread, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtCore import Qt, QSize, QTimer, QThread, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QIcon, QPixmap, QPainterPath
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -349,8 +349,14 @@ class TagAITopOverlay(QMainWindow):
         self.command_input.returnPressed.connect(lambda: self.prompt_command())
         command_layout.addWidget(self.command_input, 1)
 
-        self.mic_button = QPushButton("MIC")
-        self.mic_button.setToolTip("Toggle voice input")
+        self.mic_button = QPushButton("MICROPHONE ON")
+        self.mic_button.setToolTip("Microphone is active. Click to pause voice input.")
+        self.mic_button.setIcon(self._microphone_icon("#43E09B"))
+        self.mic_button.setIconSize(QSize(18, 18))
+        self.mic_button.setMinimumWidth(156)
+        self.mic_button.setMinimumHeight(42)
+        self.mic_button.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+        self._set_microphone_button(True)
         self.mic_button.clicked.connect(self.toggle_microphone)
         command_layout.addWidget(self.mic_button)
 
@@ -462,13 +468,58 @@ class TagAITopOverlay(QMainWindow):
         self.mic_button.setEnabled(True)
         self.command_input.setFocus()
 
+    def _microphone_icon(self, color: str) -> QIcon:
+        """Create a crisp vector-style microphone icon without external assets."""
+        pixmap = QPixmap(24, 24)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(
+            QColor(color), 2.0,
+            Qt.PenStyle.SolidLine,
+            Qt.PenCapStyle.RoundCap,
+            Qt.PenJoinStyle.RoundJoin,
+        )
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(9, 3, 6, 11, 3, 3)
+        arc = QPainterPath()
+        arc.moveTo(5, 11)
+        arc.cubicTo(5, 15.5, 8.1, 19, 12, 19)
+        arc.cubicTo(15.9, 19, 19, 15.5, 19, 11)
+        painter.drawPath(arc)
+        painter.drawLine(12, 19, 12, 22)
+        painter.drawLine(8, 22, 16, 22)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _set_microphone_button(self, enabled: bool):
+        """Keep the microphone control's label, icon, and tooltip in sync."""
+        accent = "#43E09B" if enabled else "#91A0B6"
+        self.mic_button.setText("MICROPHONE ON" if enabled else "MICROPHONE OFF")
+        self.mic_button.setIcon(self._microphone_icon(accent))
+        self.mic_button.setToolTip(
+            "Microphone is active. Click to pause voice input."
+            if enabled else
+            "Microphone is paused. Click to resume voice input."
+        )
+        self.mic_button.setStyleSheet(
+            f"QPushButton {{ color:{accent}; border:1px solid {accent}; "
+            "border-radius:9px; padding:8px 12px; background:rgba(13,19,28,220); }"
+            f"QPushButton:hover {{ background:rgba(38,52,70,245); }}"
+        )
+
     def toggle_microphone(self):
         if not self.backend:
             QMessageBox.warning(self, "Tag AI", "Assistant backend is not connected.")
             return
         try:
             enabled = self.backend.toggle_voice()
-            self.mic_button.setText("MIC ON" if enabled else "MIC OFF")
+            self._set_microphone_button(enabled)
+            self.status_rows["Microphone"].setText("ARMED" if enabled else "PAUSED")
+            self.status_rows["Microphone"].setStyleSheet(
+                f"color:{'#43E09B' if enabled else '#91A0B6'};"
+            )
         except Exception as exc:
             QMessageBox.warning(self, "Voice control", str(exc))
 
@@ -479,7 +530,6 @@ class TagAITopOverlay(QMainWindow):
         self.orb.set_state(state)
         self.online_label.setText("● ONLINE" if state != "offline" else "● OFFLINE")
         self.online_label.setStyleSheet(f"color:{accent if state == 'offline' else '#43E09B'};")
-        self.mic_button.setStyleSheet(f"color:{accent}; border:1px solid {accent};")
         self.status_rows["Reasoning"].setText(detail if state == "thinking" else "READY")
         self.status_rows["Reasoning"].setStyleSheet(f"color:{accent if state == 'thinking' else '#43E09B'};")
         self.status_rows["Microphone"].setText("CAPTURING" if state == "listening" else "ARMED")
