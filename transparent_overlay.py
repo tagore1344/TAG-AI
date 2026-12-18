@@ -149,6 +149,7 @@ class TagAITopOverlay(QMainWindow):
             self._show_freefall_action_confirmation, Qt.ConnectionType.QueuedConnection
         )
         self.command_finished.connect(self._command_finished, Qt.ConnectionType.QueuedConnection)
+        self.response_updated.connect(self._set_response, Qt.ConnectionType.QueuedConnection)
         self.backend = None
         self._build_ui()
         self._set_state("idle")
@@ -345,7 +346,7 @@ class TagAITopOverlay(QMainWindow):
         command_layout.setSpacing(8)
         self.command_input = QLineEdit()
         self.command_input.setPlaceholderText("Tell Tag AI what to do…")
-        self.command_input.returnPressed.connect(self.prompt_command)
+        self.command_input.returnPressed.connect(lambda: self.prompt_command())
         command_layout.addWidget(self.command_input, 1)
 
         self.mic_button = QPushButton("MIC")
@@ -355,7 +356,9 @@ class TagAITopOverlay(QMainWindow):
 
         self.go_button = QPushButton("RUN  →")
         self.go_button.setStyleSheet("QPushButton { color:#07141A; background:#35D8F2; border:0; font-weight:700; padding:10px 18px; } QPushButton:hover { background:#72E8F7; }")
-        self.go_button.clicked.connect(self.prompt_command)
+        # QPushButton.clicked emits a bool; use an explicit adapter so the
+        # click always reaches the no-argument command handler on PyQt6.
+        self.go_button.clicked.connect(self._on_run_clicked)
         command_layout.addWidget(self.go_button)
         root.addWidget(command)
 
@@ -405,35 +408,58 @@ class TagAITopOverlay(QMainWindow):
         self.state_label.setText(section)
         self.orb.set_state("idle")
 
+    @pyqtSlot(bool)
+    def _on_run_clicked(self, checked=False):
+        # QPushButton.clicked(bool) adapter.
+        del checked
+        self.prompt_command()
+
     def prompt_command(self):
         text = self.command_input.text().strip()
+        print(f"[UI] RUN requested; text_length={len(text)}")
         if not text:
             self.command_input.setFocus()
+            self.response_text.setText("Type a command first, then press RUN.")
             return
-        if self.backend is None:
+        processor = getattr(self.backend, "process_command", None) if self.backend else None
+        if not callable(processor):
             self.update_status("ASSISTANT BACKEND NOT CONNECTED", "offline")
+            self.response_text.setText("The assistant backend is not connected. Restart TAG-AI.")
+            print("[UI COMMAND ERROR] Backend or process_command() is unavailable.")
             return
 
         self.command_input.clear()
         self.command_input.setPlaceholderText("Sending command…")
+        self.command_input.setEnabled(False)
         self.go_button.setEnabled(False)
+        self.mic_button.setEnabled(False)
+        self.response_text.setText(f"Working on: {text}")
+        self._set_state("thinking")
 
         def run_command():
             try:
-                self.backend.process_command(text)
+                print(f"[UI] Dispatching typed command: {text}")
+                processor(text)
             except Exception as exc:
                 print(f"[UI COMMAND ERROR] {exc}")
+                self.response_updated.emit(f"Command failed: {exc}")
             finally:
                 self.command_finished.emit()
 
-        import threading
-        threading.Thread(target=run_command, daemon=True).start()
-        self.update_status("PROCESSING COMMAND", "thinking")
+        threading.Thread(target=run_command, name="TagAI-UI-Command", daemon=True).start()
+
+    response_updated = pyqtSignal(str)
+
+    @pyqtSlot(str)
+    def _set_response(self, text):
+        self.response_text.setText(text)
 
     @pyqtSlot()
     def _command_finished(self):
         self.command_input.setPlaceholderText("Ask Tag AI anything…")
+        self.command_input.setEnabled(True)
         self.go_button.setEnabled(True)
+        self.mic_button.setEnabled(True)
         self.command_input.setFocus()
 
     def toggle_microphone(self):
