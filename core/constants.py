@@ -9,7 +9,7 @@ WAKE_WORDS = ["tag", "hey tag", "ok tag", "hi tag", "yo tag"]
 
 # AI model names
 GEMINI_MODEL = "gemini-2.5-flash"
-OLLAMA_MODEL = "llama3.2:3b"
+OLLAMA_MODEL = "qwen3:14b"
 WHISPER_MODEL = "base"
 WHISPER_LANGUAGE = "en"
 WHISPER_DEVICE = "cpu"
