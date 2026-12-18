@@ -173,80 +173,44 @@ class TagAITopOverlay(QMainWindow):
         super().mouseReleaseEvent(event)
 
     def _build_ui(self):
+        """Build a compact, session-first desktop assistant inspired by Skydive."""
         shell = QFrame()
         shell.setObjectName("Shell")
         shell.setStyleSheet(
-            "QFrame#Shell { background: rgba(10,13,18,205); border: 1px solid rgba(74,92,118,170); border-radius: 22px; }"
-            "QFrame#Panel { background: rgba(17,23,34,182); border: 1px solid rgba(74,92,118,135); border-radius: 16px; }"
-            "QFrame#SubPanel { background: rgba(21,28,40,158); border: 1px solid rgba(74,92,118,120); border-radius: 13px; }"
-            "QLabel { color: #F4F7FB; }"
-            "QLabel[muted=\"true\"] { color: #8E9AAF; }"
+            "QFrame#Shell { background: rgba(9,13,20,252); border: 1px solid rgba(93,111,139,190); border-radius: 20px; }"
+            "QFrame#Panel { background: rgba(18,24,35,248); border: 1px solid rgba(77,94,120,155); border-radius: 15px; }"
+            "QFrame#SubPanel { background: rgba(24,32,46,248); border: 1px solid rgba(77,94,120,145); border-radius: 12px; }"
+            "QLabel { color: #F3F6FC; background: transparent; }"
+            "QLabel[muted=\"true\"] { color: #91A0B6; }"
+            "QPushButton { color: #DCE5F2; background: rgba(32,43,60,230); border: 1px solid rgba(100,119,148,125); border-radius: 9px; padding: 8px 12px; }"
+            "QPushButton:hover { background: rgba(48,65,89,245); border-color: #35C9E8; }"
+            "QPushButton:checked { color: #35D8F2; background: rgba(24,65,79,240); border-color: #35C9E8; }"
+            "QLineEdit { color: #F4F7FB; background: rgba(9,14,22,255); border: 1px solid rgba(94,114,145,170); border-radius: 11px; padding: 12px 14px; selection-background-color: #176A80; }"
         )
         self.setCentralWidget(shell)
 
-        root = QHBoxLayout(shell)
-        root.setContentsMargins(20, 20, 20, 20)
-        root.setSpacing(14)
+        root = QVBoxLayout(shell)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(12)
 
-        sidebar = QFrame()
-        sidebar.setObjectName("Panel")
-        sidebar.setFixedWidth(200)
-        side = QVBoxLayout(sidebar)
-        side.setContentsMargins(18, 18, 18, 18)
-        side.setSpacing(8)
-
-        brand = QLabel("Tag AI")
-        brand.setFont(QFont("Inter", 28, QFont.Weight.Bold))
-        side.addWidget(brand)
-        subtitle = QLabel("AUTONOMOUS AI")
-        subtitle.setStyleSheet("color:#35E6FF;")
-        subtitle.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-        side.addWidget(subtitle)
-        side.addSpacing(20)
-
-        self.nav_buttons = {}
-        for name in ("OVERVIEW", "CONVERSATION", "MEMORY", "TASKS", "VOICE", "SETTINGS"):
-            item = QPushButton(name)
-            item.setCheckable(True)
-            item.setChecked(name == "OVERVIEW")
-            item.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-            item.clicked.connect(lambda checked=False, page=name: self.open_section(page))
-            side.addWidget(item)
-            self.nav_buttons[name] = item
-
-        side.addStretch()
-        system = QFrame()
-        system.setObjectName("SubPanel")
-        system_layout = QVBoxLayout(system)
-        system_layout.setContentsMargins(12, 12, 12, 12)
-        lbl = QLabel("SYSTEM")
-        lbl.setProperty("muted", True)
-        lbl.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        system_layout.addWidget(lbl)
-        self.online_label = QLabel("● ONLINE")
-        self.online_label.setStyleSheet("color:#43E09B;")
-        self.online_label.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-        system_layout.addWidget(self.online_label)
-        detail = QLabel("Local model + tools")
-        detail.setProperty("muted", True)
-        detail.setFont(QFont("Inter", 8))
-        system_layout.addWidget(detail)
-        side.addWidget(system)
-        root.addWidget(sidebar)
-
-        content = QVBoxLayout()
-        content.setSpacing(12)
+        # Compact custom title bar.
         title_row = QHBoxLayout()
-        title_box = QVBoxLayout()
-        title = QLabel("Control Center")
-        title.setFont(QFont("Inter", 24, QFont.Weight.DemiBold))
-        ready = QLabel("Tag AI is ready")
-        ready.setProperty("muted", True)
-        ready.setFont(QFont("Inter", 9))
-        title_box.addWidget(title)
-        title_box.addWidget(ready)
-        title_row.addLayout(title_box)
+        title_row.setSpacing(10)
+        brand = QLabel("TAG")
+        brand.setFont(QFont("Inter", 19, QFont.Weight.Bold))
+        brand.setStyleSheet("color:#35D8F2;")
+        title_row.addWidget(brand)
+        title = QLabel("AI  /  DESKTOP SESSION")
+        title.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
+        title.setProperty("muted", True)
+        title_row.addWidget(title)
+        title_row.addSpacing(8)
+        self.online_label = QLabel("● READY")
+        self.online_label.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
+        self.online_label.setStyleSheet("color:#43E09B;")
+        title_row.addWidget(self.online_label)
         title_row.addStretch()
+
         self.maximize_button = QPushButton("□")
         self.maximize_button.setToolTip("Maximize Tag AI")
         self.maximize_button.setFixedSize(36, 32)
@@ -258,134 +222,142 @@ class TagAITopOverlay(QMainWindow):
         self.minimize_button.setFixedSize(36, 32)
         self.minimize_button.clicked.connect(self.showMinimized)
         title_row.addWidget(self.minimize_button)
-        for metric in ("CPU 23%", "RAM 41%", "MODEL LOCAL"):
-            metric_label = QLabel(metric)
-            metric_label.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-            metric_label.setStyleSheet("color:#8E9AAF; padding-left:12px;")
-            title_row.addWidget(metric_label)
-        content.addLayout(title_row)
+        root.addLayout(title_row)
 
-        center_row = QHBoxLayout()
-        center_row.setSpacing(12)
+        # Keep the existing sections, but make them compact session tabs.
+        nav_row = QHBoxLayout()
+        nav_row.setSpacing(7)
+        self.nav_buttons = {}
+        for name in ("OVERVIEW", "CONVERSATION", "MEMORY", "TASKS", "VOICE", "SETTINGS"):
+            item = QPushButton(name.title())
+            item.setCheckable(True)
+            item.setChecked(name == "OVERVIEW")
+            item.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+            item.clicked.connect(lambda checked=False, page=name: self.open_section(page))
+            nav_row.addWidget(item)
+            self.nav_buttons[name] = item
+        nav_row.addStretch()
+        root.addLayout(nav_row)
 
+        # Main live session area: visual state on the left, live response on the right.
         session = QFrame()
         session.setObjectName("Panel")
-        session_layout = QVBoxLayout(session)
-        session_layout.setContentsMargins(20, 18, 20, 16)
+        session_layout = QHBoxLayout(session)
+        session_layout.setContentsMargins(18, 16, 18, 16)
+        session_layout.setSpacing(18)
 
-        live = QLabel("LIVE SESSION")
-        live.setProperty("muted", True)
-        live.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        session_layout.addWidget(live)
-        user = QLabel("Tell me what is running right now.")
-        user.setFont(QFont("Inter", 13, QFont.Weight.DemiBold))
-        session_layout.addWidget(user)
-        meta = QLabel("YOU  •  LIVE")
-        meta.setProperty("muted", True)
-        meta.setFont(QFont("Inter", 8))
-        session_layout.addWidget(meta)
-
-        response = QFrame()
-        response.setObjectName("SubPanel")
-        response_layout = QVBoxLayout(response)
-        response_layout.setContentsMargins(14, 12, 14, 12)
-        tag_label = QLabel("Tag AI")
-        tag_label.setStyleSheet("color:#35E6FF;")
-        tag_label.setFont(QFont("Inter", 9, QFont.Weight.Bold))
-        response_layout.addWidget(tag_label)
-        self.response_text = QLabel("Core systems are online. Memory, voice, tools, and the reasoning loop are ready.")
-        self.response_text.setWordWrap(True)
-        self.response_text.setFont(QFont("Inter", 10))
-        response_layout.addWidget(self.response_text)
-        verified = QLabel("LOCAL RESPONSE  •  VERIFIED")
-        verified.setStyleSheet("color:#43E09B;")
-        verified.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        response_layout.addWidget(verified)
-        session_layout.addWidget(response)
-        session_layout.addStretch()
+        visual = QVBoxLayout()
+        visual.setSpacing(5)
+        session_tag = QLabel("LIVE SESSION")
+        session_tag.setProperty("muted", True)
+        session_tag.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+        session_tag.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        visual.addWidget(session_tag)
 
         self.orb = OrbWidget()
-        session_layout.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignCenter)
+        self.orb.setMinimumSize(230, 230)
+        self.orb.setMaximumSize(250, 250)
+        visual.addWidget(self.orb, 0, Qt.AlignmentFlag.AlignCenter)
+
         self.state_label = QLabel("READY")
         self.state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.state_label.setFont(QFont("Inter", 11, QFont.Weight.Bold))
-        session_layout.addWidget(self.state_label)
-        hint = QLabel("Press Space to talk")
+        visual.addWidget(self.state_label)
+        hint = QLabel("Speak or type a task")
         hint.setProperty("muted", True)
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hint.setFont(QFont("Inter", 8))
-        session_layout.addWidget(hint)
-        center_row.addWidget(session, 3)
+        visual.addWidget(hint)
+        session_layout.addLayout(visual, 1)
 
-        runtime = QFrame()
-        runtime.setObjectName("Panel")
-        runtime_layout = QVBoxLayout(runtime)
-        runtime_layout.setContentsMargins(18, 18, 18, 18)
-        runtime_title = QLabel("RUNTIME")
-        runtime_title.setProperty("muted", True)
-        runtime_title.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        runtime_layout.addWidget(runtime_title)
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.VLine)
+        divider.setStyleSheet("color:rgba(105,124,153,100);")
+        session_layout.addWidget(divider)
 
+        details = QVBoxLayout()
+        details.setSpacing(10)
+        response_heading = QHBoxLayout()
+        response_title = QLabel("WHAT'S HAPPENING")
+        response_title.setProperty("muted", True)
+        response_title.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+        response_heading.addWidget(response_title)
+        response_heading.addStretch()
+        self.session_mode = QLabel("LOCAL • OLLAMA")
+        self.session_mode.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+        self.session_mode.setStyleSheet("color:#35D8F2;")
+        response_heading.addWidget(self.session_mode)
+        details.addLayout(response_heading)
+
+        response_card = QFrame()
+        response_card.setObjectName("SubPanel")
+        response_layout = QVBoxLayout(response_card)
+        response_layout.setContentsMargins(15, 14, 15, 14)
+        response_layout.setSpacing(8)
+        speaker = QLabel("TAG AI")
+        speaker.setFont(QFont("Inter", 9, QFont.Weight.Bold))
+        speaker.setStyleSheet("color:#35D8F2;")
+        response_layout.addWidget(speaker)
+        self.response_text = QLabel("Ready when you are. Tell Tag AI what you want done on your computer.")
+        self.response_text.setWordWrap(True)
+        self.response_text.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.response_text.setFont(QFont("Inter", 11))
+        response_layout.addWidget(self.response_text, 1)
+        details.addWidget(response_card, 1)
+
+        activity_label = QLabel("SYSTEM STATUS")
+        activity_label.setProperty("muted", True)
+        activity_label.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
+        details.addWidget(activity_label)
+
+        status_row = QHBoxLayout()
         self.status_rows = {}
-        stats = [
+        for name, value, color in (
             ("Reasoning", "READY", "#43E09B"),
             ("Memory", "ACTIVE", "#43E09B"),
-            ("Microphone", "ARMED", "#35E6FF"),
+            ("Microphone", "ARMED", "#35D8F2"),
             ("TTS", "READY", "#43E09B"),
-            ("Tools", "LOADED", "#35E6FF"),
-        ]
-        for name, value, color in stats:
-            row = QHBoxLayout()
-            left = QLabel(name)
-            left.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-            right = QLabel(value)
-            right.setAlignment(Qt.AlignmentFlag.AlignRight)
-            right.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-            right.setStyleSheet(f"color:{color};")
-            row.addWidget(left)
-            row.addStretch()
-            row.addWidget(right)
-            runtime_layout.addLayout(row)
-            self.status_rows[name] = right
+            ("Tools", "LOADED", "#35D8F2"),
+        ):
+            box = QFrame()
+            box.setObjectName("SubPanel")
+            box_layout = QVBoxLayout(box)
+            box_layout.setContentsMargins(8, 7, 8, 7)
+            label = QLabel(name.upper())
+            label.setProperty("muted", True)
+            label.setFont(QFont("Inter", 7, QFont.Weight.DemiBold))
+            value_label = QLabel(value)
+            value_label.setFont(QFont("Inter", 8, QFont.Weight.Bold))
+            value_label.setStyleSheet(f"color:{color};")
+            box_layout.addWidget(label)
+            box_layout.addWidget(value_label)
+            status_row.addWidget(box, 1)
+            self.status_rows[name] = value_label
+        details.addLayout(status_row)
+        session_layout.addLayout(details, 2)
+        root.addWidget(session, 1)
 
-        runtime_layout.addStretch()
-        next_box = QFrame()
-        next_box.setObjectName("SubPanel")
-        next_layout = QVBoxLayout(next_box)
-        next_layout.setContentsMargins(12, 10, 12, 10)
-        nt = QLabel("NEXT TASK")
-        nt.setProperty("muted", True)
-        nt.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        nv = QLabel("Awaiting command")
-        nv.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-        next_layout.addWidget(nt)
-        next_layout.addWidget(nv)
-        runtime_layout.addWidget(next_box)
-        center_row.addWidget(runtime, 1)
-        content.addLayout(center_row, 1)
-
+        # Single composer for both typed commands and voice input.
         command = QFrame()
         command.setObjectName("Panel")
         command_layout = QHBoxLayout(command)
-        command_layout.setContentsMargins(14, 11, 14, 11)
-        command_title = QLabel("COMMAND")
-        command_title.setProperty("muted", True)
-        command_title.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        command_layout.addWidget(command_title)
-        command_layout.addSpacing(12)
+        command_layout.setContentsMargins(12, 10, 12, 10)
+        command_layout.setSpacing(8)
         self.command_input = QLineEdit()
-        self.command_input.setPlaceholderText("Ask Tag AI anything…")
+        self.command_input.setPlaceholderText("Tell Tag AI what to do…")
         self.command_input.returnPressed.connect(self.prompt_command)
         command_layout.addWidget(self.command_input, 1)
+
         self.mic_button = QPushButton("MIC")
+        self.mic_button.setToolTip("Toggle voice input")
         self.mic_button.clicked.connect(self.toggle_microphone)
-        self.go_button = QPushButton("GO")
-        self.go_button.clicked.connect(self.prompt_command)
         command_layout.addWidget(self.mic_button)
-        command_layout.addSpacing(8)
+
+        self.go_button = QPushButton("RUN  →")
+        self.go_button.setStyleSheet("QPushButton { color:#07141A; background:#35D8F2; border:0; font-weight:700; padding:10px 18px; } QPushButton:hover { background:#72E8F7; }")
+        self.go_button.clicked.connect(self.prompt_command)
         command_layout.addWidget(self.go_button)
-        content.addWidget(command)
-        root.addLayout(content, 1)
+        root.addWidget(command)
 
     def toggle_maximize(self):
         """Toggle between the normal resizable window and maximized view."""
