@@ -19,8 +19,8 @@ class ToolRegistry:
     )
 
     SENSITIVE_ACTION_RE = re.compile(
-        r"\\b(?:send|submit|delete|remove|purchase|buy|pay|transfer|publish|post|"
-        r"share|email|message|uninstall|format|overwrite|shutdown|restart)\\b",
+        r"\b(?:send|submit|delete|remove|purchase|buy|pay|transfer|publish|post|"
+        r"share|email|message|uninstall|format|overwrite|shutdown|restart)\b",
         re.IGNORECASE,
     )
 
