@@ -260,10 +260,10 @@ class TagAITopOverlay(QMainWindow):
         tag_label.setStyleSheet("color:#35E6FF;")
         tag_label.setFont(QFont("Inter", 9, QFont.Weight.Bold))
         response_layout.addWidget(tag_label)
-        response_text = QLabel("Core systems are online. Memory, voice, tools, and the reasoning loop are ready.")
-        response_text.setWordWrap(True)
-        response_text.setFont(QFont("Inter", 10))
-        response_layout.addWidget(response_text)
+        self.response_text = QLabel("Core systems are online. Memory, voice, tools, and the reasoning loop are ready.")
+        self.response_text.setWordWrap(True)
+        self.response_text.setFont(QFont("Inter", 10))
+        response_layout.addWidget(self.response_text)
         verified = QLabel("LOCAL RESPONSE  •  VERIFIED")
         verified.setStyleSheet("color:#43E09B;")
         verified.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
@@ -359,29 +359,36 @@ class TagAITopOverlay(QMainWindow):
         self.backend = backend
 
     def open_section(self, section):
+        """Switch the dashboard's central information panel without modal popups."""
         for name, button in self.nav_buttons.items():
             button.setChecked(name == section)
+
         if section == "OVERVIEW":
-            message = "Tag AI Control Center\\nCore systems online. Voice and local model status are shown in the main window."
+            message = "Core systems are online. Memory, voice, tools, and the reasoning loop are ready."
         elif section == "CONVERSATION":
-            message = "Conversation\\nUse GO to enter a message. Tag AI will process it through the existing assistant backend."
+            message = "Conversation\\nSelect GO below to send a command to Tag AI."
         elif section == "MEMORY":
             try:
                 notes = self.backend.memory.get_notes() if self.backend else []
                 username = self.backend.memory.get_user_name() if self.backend else None
-                message = "Saved Memory\\n" + (("User: " + str(username) + "\\n") if username else "") + ("\\n".join(str(n) for n in notes) if notes else "No saved notes.")
+                rows = ([f"User: {username}"] if username else []) + [f"• {note}" for note in notes]
+                message = "Saved memory\\n" + ("\\n".join(rows) if rows else "No saved notes yet.")
             except Exception as exc:
-                message = "Memory unavailable: " + str(exc)
+                message = f"Memory unavailable: {exc}"
         elif section == "TASKS":
             from pathlib import Path
             run_dir = Path(__file__).resolve().parent / "runs"
-            logs = sorted(run_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:15] if run_dir.exists() else []
-            message = "Recent Freefall sessions\\n" + ("\\n".join(p.name for p in logs) if logs else "No run logs found.")
+            logs = sorted(run_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:8] if run_dir.exists() else []
+            message = "Recent Freefall sessions\\n" + ("\\n".join(p.name for p in logs) if logs else "No Freefall run logs found.")
         elif section == "VOICE":
-            message = "Voice controls\\nUse MIC to pause or resume the wake-word listener. Wake phrases: Tag, Hey Tag, OK Tag, Hi Tag."
+            active = bool(self.backend and self.backend.wake_detector and self.backend.wake_detector.is_running)
+            message = "Voice controls\\nMicrophone: " + ("ACTIVE" if active else "PAUSED") + "\\nUse MIC below to pause or resume the wake-word listener.\\nWake phrases: Tag, Hey Tag, OK Tag, Hi Tag."
         else:
-            message = "Settings\\nProvider: Ollama (configured in environment)\\nFreefall: dry-run by default\\nLive desktop actions require explicit approval."
-        QMessageBox.information(self, "Tag AI — " + section.title(), message)
+            message = "Runtime settings\\nProvider: Ollama (configured by your environment)\\nComputer use: Freefall\\nDefault mode: dry-run\\nLive actions require explicit task and per-action approval."
+
+        self.response_text.setText(message)
+        self.state_label.setText(section)
+        self.orb.set_state("idle")
 
     def prompt_command(self):
         text, ok = QInputDialog.getText(self, "Tag AI", "Enter your command:")
