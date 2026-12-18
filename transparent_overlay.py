@@ -17,6 +17,8 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QProgressBar,
+    QPushButton,
+    QInputDialog,
     QVBoxLayout,
     QWidget,
 )
@@ -143,6 +145,7 @@ class TagAITopOverlay(QMainWindow):
         self.freefall_action_confirmation_requested.connect(
             self._show_freefall_action_confirmation, Qt.ConnectionType.QueuedConnection
         )
+        self.backend = None
         self._build_ui()
         self._set_state("idle")
         print("[OVERLAY] Tag AI desktop HUD initialized with translucent glass surfaces.")
@@ -179,17 +182,15 @@ class TagAITopOverlay(QMainWindow):
         side.addWidget(subtitle)
         side.addSpacing(20)
 
-        self.nav_labels = []
+        self.nav_buttons = {}
         for name in ("OVERVIEW", "CONVERSATION", "MEMORY", "TASKS", "VOICE", "SETTINGS"):
-            item = QLabel(name)
+            item = QPushButton(name)
+            item.setCheckable(True)
+            item.setChecked(name == "OVERVIEW")
             item.setFont(QFont("Inter", 9, QFont.Weight.DemiBold))
-            item.setStyleSheet(
-                "color:#F4F7FB; background:rgba(24,35,49,150); border:1px solid rgba(53,230,255,130); border-radius:9px; padding:10px 12px;"
-                if name == "OVERVIEW"
-                else "color:#8E9AAF; padding:10px 12px;"
-            )
+            item.clicked.connect(lambda checked=False, page=name: self.open_section(page))
             side.addWidget(item)
-            self.nav_labels.append(item)
+            self.nav_buttons[name] = item
 
         side.addStretch()
         system = QFrame()
@@ -344,16 +345,60 @@ class TagAITopOverlay(QMainWindow):
         command_layout.addSpacing(12)
         command_layout.addWidget(command_text)
         command_layout.addStretch()
-        self.mic_pill = StatusPill("MIC", "#35E6FF")
-        go = QLabel("GO")
-        go.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        go.setFont(QFont("Inter", 9, QFont.Weight.Bold))
-        go.setStyleSheet("color:#0A0D12; background:rgba(53,230,255,210); border-radius:9px; padding:10px 16px;")
-        command_layout.addWidget(self.mic_pill)
+        self.mic_button = QPushButton("MIC")
+        self.mic_button.clicked.connect(self.toggle_microphone)
+        self.go_button = QPushButton("GO")
+        self.go_button.clicked.connect(self.prompt_command)
+        command_layout.addWidget(self.mic_button)
         command_layout.addSpacing(8)
-        command_layout.addWidget(go)
+        command_layout.addWidget(self.go_button)
         content.addWidget(command)
         root.addLayout(content, 1)
+
+    def set_backend(self, backend):
+        self.backend = backend
+
+    def open_section(self, section):
+        for name, button in self.nav_buttons.items():
+            button.setChecked(name == section)
+        if section == "OVERVIEW":
+            message = "Tag AI Control Center\\nCore systems online. Voice and local model status are shown in the main window."
+        elif section == "CONVERSATION":
+            message = "Conversation\\nUse GO to enter a message. Tag AI will process it through the existing assistant backend."
+        elif section == "MEMORY":
+            try:
+                notes = self.backend.memory.get_notes() if self.backend else []
+                username = self.backend.memory.get_user_name() if self.backend else None
+                message = "Saved Memory\\n" + (("User: " + str(username) + "\\n") if username else "") + ("\\n".join(str(n) for n in notes) if notes else "No saved notes.")
+            except Exception as exc:
+                message = "Memory unavailable: " + str(exc)
+        elif section == "TASKS":
+            from pathlib import Path
+            run_dir = Path(__file__).resolve().parent / "runs"
+            logs = sorted(run_dir.glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:15] if run_dir.exists() else []
+            message = "Recent Freefall sessions\\n" + ("\\n".join(p.name for p in logs) if logs else "No run logs found.")
+        elif section == "VOICE":
+            message = "Voice controls\\nUse MIC to pause or resume the wake-word listener. Wake phrases: Tag, Hey Tag, OK Tag, Hi Tag."
+        else:
+            message = "Settings\\nProvider: Ollama (configured in environment)\\nFreefall: dry-run by default\\nLive desktop actions require explicit approval."
+        QMessageBox.information(self, "Tag AI — " + section.title(), message)
+
+    def prompt_command(self):
+        text, ok = QInputDialog.getText(self, "Tag AI", "Enter your command:")
+        if ok and text.strip() and self.backend:
+            import threading
+            threading.Thread(target=self.backend.process_command, args=(text.strip(),), daemon=True).start()
+            self.update_status("PROCESSING COMMAND", "thinking")
+
+    def toggle_microphone(self):
+        if not self.backend:
+            QMessageBox.warning(self, "Tag AI", "Assistant backend is not connected.")
+            return
+        try:
+            enabled = self.backend.toggle_voice()
+            self.mic_button.setText("MIC ON" if enabled else "MIC OFF")
+        except Exception as exc:
+            QMessageBox.warning(self, "Voice control", str(exc))
 
     def _set_state(self, state: str):
         title, detail, accent = self.STATE_CONFIG.get(state, self.STATE_CONFIG["idle"])
