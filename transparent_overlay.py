@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QInputDialog,
+    QLineEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -338,13 +339,12 @@ class TagAITopOverlay(QMainWindow):
         command_title = QLabel("COMMAND")
         command_title.setProperty("muted", True)
         command_title.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
-        command_text = QLabel("Ask Tag AI anything…")
-        command_text.setProperty("muted", True)
-        command_text.setFont(QFont("Inter", 10))
         command_layout.addWidget(command_title)
         command_layout.addSpacing(12)
-        command_layout.addWidget(command_text)
-        command_layout.addStretch()
+        self.command_input = QLineEdit()
+        self.command_input.setPlaceholderText("Ask Tag AI anything…")
+        self.command_input.returnPressed.connect(self.prompt_command)
+        command_layout.addWidget(self.command_input, 1)
         self.mic_button = QPushButton("MIC")
         self.mic_button.clicked.connect(self.toggle_microphone)
         self.go_button = QPushButton("GO")
@@ -391,11 +391,36 @@ class TagAITopOverlay(QMainWindow):
         self.orb.set_state("idle")
 
     def prompt_command(self):
-        text, ok = QInputDialog.getText(self, "Tag AI", "Enter your command:")
-        if ok and text.strip() and self.backend:
-            import threading
-            threading.Thread(target=self.backend.process_command, args=(text.strip(),), daemon=True).start()
-            self.update_status("PROCESSING COMMAND", "thinking")
+        text = self.command_input.text().strip()
+        if not text:
+            self.command_input.setFocus()
+            return
+        if self.backend is None:
+            self.update_status("ASSISTANT BACKEND NOT CONNECTED", "offline")
+            return
+
+        self.command_input.clear()
+        self.command_input.setPlaceholderText("Sending command…")
+        self.go_button.setEnabled(False)
+
+        def run_command():
+            try:
+                self.backend.process_command(text)
+            except Exception as exc:
+                print(f"[UI COMMAND ERROR] {exc}")
+            finally:
+                from PyQt6.QtCore import QTimer
+                QTimer.singleShot(0, self._command_finished)
+
+        import threading
+        threading.Thread(target=run_command, daemon=True).start()
+        self.update_status("PROCESSING COMMAND", "thinking")
+
+    @pyqtSlot()
+    def _command_finished(self):
+        self.command_input.setPlaceholderText("Ask Tag AI anything…")
+        self.go_button.setEnabled(True)
+        self.command_input.setFocus()
 
     def toggle_microphone(self):
         if not self.backend:
