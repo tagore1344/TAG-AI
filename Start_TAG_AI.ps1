@@ -6,6 +6,8 @@ TAG AI Windows launcher.
 #>
 
 $ErrorActionPreference = "Stop"
+
+try {
 $root = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 Set-Location -LiteralPath $root
 
@@ -86,3 +88,11 @@ if ($exitCode -ne 0) {
 }
 
 exit $exitCode
+}
+catch {
+    Write-Host ""
+    Write-Host "[STARTUP ERROR] $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Check the paths and startup output above." -ForegroundColor Yellow
+    Read-Host "Press Enter to close this launcher"
+    exit 1
+}
