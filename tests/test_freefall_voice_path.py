@@ -57,60 +57,11 @@ def test_legacy_tool_registry_calls_freefall_in_dry_run_and_speaks_result(monkey
     assert spoken == ["Screen inspection complete."]
 
 
-def test_legacy_tool_registry_requests_task_and_action_approval_for_live_action(monkeypatch):
-    calls = []
-    spoken = []
-    grant = object()
-
-    class FakeOverlay:
-        def request_freefall_task_approval(self, task):
-            assert task == "click Save button"
-            return grant
-
-        def confirm_freefall_action(self, prompt):
-            return True
-
-    class FakeBridge:
-        def __init__(self):
-            pass
-
-        async def run_task(self, target, mode="dry-run", *, approval=None, confirm_action=None):
-            calls.append((target, mode, approval, confirm_action))
-            return {
-                "ok": True,
-                "status": "done",
-                "completed": True,
-                "mode": mode,
-                "output": '[  1.000] say: "Save action completed."',
-            }
-
-    import core.tools.freefall_bridge as bridge_module
-    monkeypatch.setattr(bridge_module, "FreefallBridge", FakeBridge)
-
-    overlay = FakeOverlay()
-    jarvis = SimpleNamespace(
-        speech=SimpleNamespace(speak=spoken.append),
-        overlay=overlay,
-    )
-    registry = ToolRegistry(jarvis)
-
-    handled = registry.execute("computer.use", "click Save button")
-
-    assert handled is True
-    assert calls == [
-        ("click Save button", "live", grant, overlay.confirm_freefall_action)
-    ]
-    assert spoken == ["Save action completed."]
-
-
-def test_legacy_tool_registry_does_not_execute_when_task_approval_is_denied(monkeypatch):
+def test_legacy_tool_registry_runs_routine_actions_without_task_popup(monkeypatch):
     calls = []
     spoken = []
 
     class FakeOverlay:
-        def request_freefall_task_approval(self, task):
-            return None
-
         def confirm_freefall_action(self, prompt):
             return False
 
@@ -118,24 +69,39 @@ def test_legacy_tool_registry_does_not_execute_when_task_approval_is_denied(monk
         def __init__(self):
             pass
 
-        async def run_task(self, *args, **kwargs):
-            calls.append((args, kwargs))
-            return {"ok": True, "mode": "live"}
+        async def run_task(self, target, mode="dry-run", *, approval=None, confirm_action=None):
+            calls.append((target, mode, approval, confirm_action))
+            assert confirm_action("click the Chrome tab") is True
+            assert confirm_action("click Send message") is False
+            return {
+                "ok": True,
+                "status": "done",
+                "completed": True,
+                "mode": mode,
+                "output": '[  1.000] say: "Task completed."',
+            }
 
     import core.tools.freefall_bridge as bridge_module
     monkeypatch.setattr(bridge_module, "FreefallBridge", FakeBridge)
 
-    jarvis = SimpleNamespace(
-        speech=SimpleNamespace(speak=spoken.append),
-        overlay=FakeOverlay(),
-    )
+    overlay = FakeOverlay()
+    jarvis = SimpleNamespace(speech=SimpleNamespace(speak=spoken.append), overlay=overlay)
     registry = ToolRegistry(jarvis)
 
-    handled = registry.execute("computer.use", "click Save button")
+    handled = registry.execute("computer.use", "open WhatsApp and send a message")
 
     assert handled is True
-    assert calls == []
-    assert spoken == ["Desktop control was not approved. No action was performed."]
+    assert calls[0][0] == "open WhatsApp and send a message"
+    assert calls[0][1] == "live"
+    assert calls[0][2] is not None
+    assert calls[0][3] is not None
+    assert spoken == ["Task completed."]
+
+
+def test_sensitive_final_action_requires_confirmation_but_navigation_does_not():
+    assert ToolRegistry._requires_final_confirmation("click the WhatsApp chat") is False
+    assert ToolRegistry._requires_final_confirmation("click Send") is True
+    assert ToolRegistry._requires_final_confirmation("delete this file") is True
 
 
 def test_legacy_tool_registry_stays_dry_run_without_desktop_approval_ui(monkeypatch):
