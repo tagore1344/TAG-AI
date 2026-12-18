@@ -131,7 +131,9 @@ class TagAITopOverlay(QMainWindow):
             | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.resize(1180, 760)
+        self.resize(900, 600)
+        self.setMinimumSize(720, 480)
+        self._drag_offset = None
 
         screen = QApplication.primaryScreen()
         if screen:
@@ -152,6 +154,24 @@ class TagAITopOverlay(QMainWindow):
         self._build_ui()
         self._set_state("idle")
         print("[OVERLAY] Tag AI desktop HUD initialized with translucent glass surfaces.")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_offset is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            self.move(event.globalPosition().toPoint() - self._drag_offset)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._drag_offset = None
+        super().mouseReleaseEvent(event)
 
     def _build_ui(self):
         shell = QFrame()
@@ -228,6 +248,11 @@ class TagAITopOverlay(QMainWindow):
         title_box.addWidget(ready)
         title_row.addLayout(title_box)
         title_row.addStretch()
+        self.minimize_button = QPushButton("—")
+        self.minimize_button.setToolTip("Minimize Tag AI")
+        self.minimize_button.setFixedSize(36, 32)
+        self.minimize_button.clicked.connect(self.showMinimized)
+        title_row.addWidget(self.minimize_button)
         for metric in ("CPU 23%", "RAM 41%", "MODEL LOCAL"):
             metric_label = QLabel(metric)
             metric_label.setFont(QFont("Inter", 8, QFont.Weight.DemiBold))
