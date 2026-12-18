@@ -112,6 +112,7 @@ class TagAITopOverlay(QMainWindow):
 
     freefall_task_approval_requested = pyqtSignal(object)
     freefall_action_confirmation_requested = pyqtSignal(object)
+    command_finished = pyqtSignal()
 
     STATE_CONFIG = {
         "idle": ("SYSTEM IDLE", "READY", "#35E6FF"),
@@ -146,6 +147,7 @@ class TagAITopOverlay(QMainWindow):
         self.freefall_action_confirmation_requested.connect(
             self._show_freefall_action_confirmation, Qt.ConnectionType.QueuedConnection
         )
+        self.command_finished.connect(self._command_finished, Qt.ConnectionType.QueuedConnection)
         self.backend = None
         self._build_ui()
         self._set_state("idle")
@@ -409,8 +411,7 @@ class TagAITopOverlay(QMainWindow):
             except Exception as exc:
                 print(f"[UI COMMAND ERROR] {exc}")
             finally:
-                from PyQt6.QtCore import QTimer
-                QTimer.singleShot(0, self._command_finished)
+                self.command_finished.emit()
 
         import threading
         threading.Thread(target=run_command, daemon=True).start()
